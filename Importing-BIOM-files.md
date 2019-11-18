@@ -1,5 +1,3 @@
-Welcome to the Working-with-biom-files wiki!
-
 You'll have to do the steps below if you haven't installed any of the packages before. Once you've completed the steps below, you shouldn't have to repeat them unless perhaps you've updated your R installation.
 
 If you run into "non-zero exit status" for fields (MACOSX problem), you'll need to download and install [this](https://cran.r-project.org/bin/macosx/tools/gfortran-6.1.pkg).
@@ -221,20 +219,41 @@ can.sam.root.0 <- data.frame(can_all.no.dup@sam_data)
 Sample clean-up:
 
 ```````````````
-Sample.ID <- c(rownames(can.sam.root.0))
-split.df <- unlist(strsplit(Sample.ID,"[.]"))
-Site <- substr(Sample.ID,1,1)
-Year <- substr(Sample.ID,3,6)
-CanolaLine <- split.df[seq(3,length(split.df),6)]
-Plot <- split.df[seq(4,length(split.df),6)]
-Week <- split.df[seq(5,length(split.df),6)]
-RootSoil <- split.df[seq(6,length(split.df),6)]
-SiteYearPlot <- paste(Site, Year, Plot, sep = ".")
-can.sam.root.1 <- cbind.data.frame(Site = Site, Year = Year, Plot = Plot, CanolaLine = CanolaLine, Week = Week, RootSoil = RootSoil, SiteYearPlot = SiteYearPlot)
-rownames(can.sam.root.1) <- Sample.ID
+Sample.ID <- c(rownames(can.sam.root.0))             # Extract the sample information contained within the row names
+split.df <- unlist(strsplit(Sample.ID,"[.]"))        # Separate the above at each `.`
+Site <- substr(Sample.ID,1,1)                        # Extract site
+Year <- substr(Sample.ID,3,6)                        # Extract year
+CanolaLine <- split.df[seq(3,length(split.df),6)]    # Extract genotype
+Plot <- split.df[seq(4,length(split.df),6)]          # Extract plot (deprecated)
+Week <- split.df[seq(5,length(split.df),6)]          # Extract week
+RootSoil <- split.df[seq(6,length(split.df),6)]      # Extract root/soil sample info
+SiteYearPlot <- paste(Site, Year, Plot, sep = ".")   # Create a new index for a rainy day
+can.sam.root.1 <- cbind.data.frame(Site = Site, Year = Year, Plot = Plot, CanolaLine = CanolaLine, Week = Week, RootSoil = RootSoil, SiteYearPlot = SiteYearPlot)               # Make the new df
+rownames(can.sam.root.1) <- Sample.ID                # Assign row names
 can_all.no.dup1 <- phyloseq(otu_table(can.asv.root.0, taxa_are_rows = FALSE), 
-                            sample_data(can.sam.root.1), tax_table(can.tax.root.0))      # Recreating a phyloseq object
+                            sample_data(can.sam.root.1), 
+                            tax_table(can.tax.root.0)) # Recreating a phyloseq object
 ```````````````
 
+#### 5. OPTIONAL. Final processing
 
+Subset to root communities:
 
+`
+can_all.root <- subset_samples(can_all.no.dup2, RootSoil == "R")
+`
+
+Removes singletons and doubletons, then zero-sum samples:
+
+``
+can_all.root <- prune_taxa(taxa_sums(can_all.root) > 2, can_all.root)
+can_all.root <- prune_samples(sample_sums(can_all.root) > 2, can_all.root)
+``
+
+Create root matrices for further analysis in R:
+
+```
+can.asv.root.table <- as.matrix(can_all.root@otu_table)
+can.tax.root.table <- as.matrix(can_all.root@tax_table)
+can.sam.root.table <- data.frame(can_all.root@sam_data)
+```
